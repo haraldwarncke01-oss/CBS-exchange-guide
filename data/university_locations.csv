@@ -259,3 +259,4 @@ id,university,country,city,continent,latitude,longitude,location_source
 258,Universidad de Montevideo,Uruguay,Montevideo,South America,-34.901916,-56.17669,CBS MoveON snapshot 2026-09-21
 259,"Tec de Monterrey, Campus Puebla",Mexico,Puebla,North America,19.018467,-98.242235,Tecnológico de Monterrey campus map https://tec.mx/es/puebla
 260,Università della Svizzera italiana,Switzerland,Lugano,Europe,46.010422,8.957784,CBS MoveON snapshot 2026-11-09; Lugano campus https://www.usi.ch/en/university/where-to-find-us/lugano-west-campus
+261,Università Cattolica del Sacro Cuore,Italy,"Milan, Brescia or Piacenza",Europe,45.462959,9.176822,CBS MoveON 2026-11-29: Milan map pin for one agreement covering three campuses. https://cbs.adv-pub.moveon4.de/partner-universities/?core_id=1192&relation_id=2719&openwhichtab=relations&hide_elements=true&whichtab=all

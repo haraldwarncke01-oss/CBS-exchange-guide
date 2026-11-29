@@ -357,6 +357,7 @@ function academicLabel(v){return ({semester:'Semester',trimester:'Trimester',qua
 function fallCalendarCard(r){
   if(!r)return {title:'Not stated',note:'No current MoveON calendar available.'};
   if(r.fallPeriodStatus==='parsed')return {title:r.fallPeriodLabel||'Calendar available',note:[academicLabel(r.academicStructure),r.academicCalendarRaw].filter(Boolean).join(' · ')};
+  if(r.fallPeriodStatus==='multiple_calendars')return {title:'Varies by curriculum',note:r.academicCalendarRaw};
   if(r.fallPeriodStatus==='source_wording_unusual')return {title:r.fallPeriodLabel||'Check MoveON',note:`MoveON states: ${r.academicCalendarRaw||'calendar wording unavailable'}. The wording appears unusual, so verify the dates before planning travel.`};
   if(r.academicCalendarRaw)return {title:academicLabel(r.academicStructure),note:r.academicCalendarRaw};
   return {title:'Not stated',note:`${academicLabel(r.academicStructure)} · No academic calendar note in the current MoveON profile.`};
@@ -1006,7 +1007,14 @@ function universityBackgroundInline(u){
   return `<span class="founding-inline provisional" title="${esc(title)}"><span class="founding-separator" aria-hidden="true">·</span><span>${esc(label)}</span></span>`;
 }
 
-function climateDetails(u,c){if(!c)return `<p class="muted climate-wait">Climate snapshot unavailable for this location…</p>`;const p=detailClimatePeriod(u,c);if(!p)return `<p class="muted climate-wait">Climate snapshot unavailable for this period…</p>`;const note=p.calendarBased?'MoveON Fall period':'Standard comparison window';return `<div class="climate-summary"><strong>${tempText(p.avg)}</strong><span>${esc(p.label)} average</span></div><details class="month-breakdown"><summary>Monthly breakdown</summary><div class="climate-grid">${p.months.map(k=>`<div class="climate-card"><span>${esc(CLIMATE_MONTH_LABEL[k])}</span><strong>${tempText(c[k])}</strong></div>`).join('')}</div></details><small class="metric-support">${esc(note)}${c.sourceUrl?.startsWith('https://')?` · <a href="${esc(c.sourceUrl)}" target="_blank" rel="noopener">Climate source ↗</a>`:''}</small>`}
+function climateDetails(u,c){
+  if(!c)return `<p class="muted climate-wait">Climate snapshot unavailable for this location…</p>`;
+  const p=detailClimatePeriod(u,c);
+  if(!p)return `<p class="muted climate-wait">Climate snapshot unavailable for this period…</p>`;
+  const periodNote=p.calendarBased?'MoveON Fall period':'Standard comparison window';
+  const note=c.city&&c.city!==city(u)?`${c.city} · ${periodNote}`:periodNote;
+  return `<div class="climate-summary"><strong>${tempText(p.avg)}</strong><span>${esc(p.label)} average</span></div><details class="month-breakdown"><summary>Monthly breakdown</summary><div class="climate-grid">${p.months.map(k=>`<div class="climate-card"><span>${esc(CLIMATE_MONTH_LABEL[k])}</span><strong>${tempText(c[k])}</strong></div>`).join('')}</div></details><small class="metric-support">${esc(note)}${c.sourceUrl?.startsWith('https://')?` · <a href="${esc(c.sourceUrl)}" target="_blank" rel="noopener">Climate source ↗</a>`:''}</small>`;
+}
 function costDetails(u){const ci=costIndex(u),pct=costVsDenmark(u);if(!Number.isFinite(ci))return `<strong>Cost comparison unavailable</strong><small class="metric-support">Numbeo’s 2026 Mid-Year country table has no comparable figure for ${esc(u.country)}.</small>`;const raw=Math.round(Math.abs(pct));const comparison=raw<3?'About the same as Denmark':pct<0?`${raw}% cheaper than Denmark`:`${raw}% more expensive than Denmark`;return `<strong>${esc(comparison)}</strong><small class="metric-support">${esc(costLevel(u))} · ${esc(u.country)} index ${ci.toFixed(1)} vs Denmark 54.8</small><small>Country-level comparison</small>`}
 function detailSectionHead(title,subtitle,infoKey='',infoTitle=''){
   return `<div class="detail-section-head"><div><h3 class="detail-section-title">${esc(title)}${infoKey?infoButton(infoKey,infoTitle||title):''}</h3>${subtitle?`<p>${esc(subtitle)}</p>`:''}</div></div>`;
@@ -1088,6 +1096,7 @@ function travelReportsHtml(u) {
   const agreement = requirement(u);
   if (!Number.isInteger(agreement?.travelReportCount)) return '';
 
+  const isCurrent = agreement.matchStatus === 'matched';
   const count = agreement.travelReportCount;
   const failed = agreement.travelReportFailedCount || 0;
   const title = count === 0
@@ -1097,7 +1106,7 @@ function travelReportsHtml(u) {
     ? `Semesters covered: ${agreement.travelReportSemesters}`
     : '';
   let reportUrl = '';
-  if (count + failed > 0) {
+  if (isCurrent && count + failed > 0) {
     const url = new URL('https://cbs.adv-pub.moveon4.de/partner-universities/');
     url.search = new URLSearchParams({
       core_id: agreement.coreId,
@@ -1110,12 +1119,13 @@ function travelReportsHtml(u) {
   }
 
   return `<section class="detail-section">
-    ${detailSectionHead('Travel Reports', 'Read reports from previous CBS exchange students on MoveON.')}
+    ${detailSectionHead('Travel Reports', isCurrent ? 'Read reports from previous CBS exchange students on MoveON.' : 'Reports listed in an earlier MoveON snapshot.')}
     <div class="detail-empty-state">
       <strong>${esc(title)}</strong>
       ${detail ? `<span>${esc(detail)}</span>` : ''}
       ${failed ? `<span>${failed} additional MoveON report${failed === 1 ? ' could' : 's could'} not be verified in the download check.</span>` : ''}
       ${reportUrl ? `<span><a href="${esc(reportUrl)}" target="_blank" rel="noopener">Open Travel Reports in CBS MoveON ↗</a></span>` : ''}
+      ${isCurrent ? '' : '<span>No current MoveON agreement link is available.</span>'}
     </div>
   </section>`;
 }
@@ -1262,7 +1272,7 @@ async function loadUniversityLocations(){
   }catch(e){console.warn('University location CSV unavailable',e)}
 }
 async function loadStaticClimate(){
-  try{const rows=await csvObjects('data/climate.csv');for(const r of rows){const id=Number(r.university_id),v={JAN:numCsv(r.jan_c),FEB:numCsv(r.feb_c),MAR:numCsv(r.mar_c),APR:numCsv(r.apr_c),MAY:numCsv(r.may_c),JUN:numCsv(r.jun_c),JUL:numCsv(r.jul_c),AUG:numCsv(r.aug_c),SEP:numCsv(r.sep_c),OCT:numCsv(r.oct_c),NOV:numCsv(r.nov_c),DEC:numCsv(r.dec_c),sourceUrl:r.source_url||''};if(Number.isFinite(id)&&['SEP','OCT','NOV','DEC'].every(k=>Number.isFinite(v[k])))state.climate.set(id,v)}}catch(e){console.warn('Climate CSV unavailable',e)}
+  try{const rows=await csvObjects('data/climate.csv');for(const r of rows){const id=Number(r.university_id),v={JAN:numCsv(r.jan_c),FEB:numCsv(r.feb_c),MAR:numCsv(r.mar_c),APR:numCsv(r.apr_c),MAY:numCsv(r.may_c),JUN:numCsv(r.jun_c),JUL:numCsv(r.jul_c),AUG:numCsv(r.aug_c),SEP:numCsv(r.sep_c),OCT:numCsv(r.oct_c),NOV:numCsv(r.nov_c),DEC:numCsv(r.dec_c),city:(r.city||'').trim(),sourceUrl:r.source_url||''};if(Number.isFinite(id)&&['SEP','OCT','NOV','DEC'].every(k=>Number.isFinite(v[k])))state.climate.set(id,v)}}catch(e){console.warn('Climate CSV unavailable',e)}
 }
 async function loadStaticRequirements(){
   try{const rows=await csvObjects('data/partner_requirements.csv');for(const r of rows){const id=Number(r.university_id);if(!Number.isFinite(id))continue;state.requirements.set(id,{matchStatus:r.match_status||'unclear',moveonUniversity:r.moveon_university||'',coreId:r.core_id||'',relationId:r.relation_id||'',detailUrl:r.moveon_detail_url||'',fall2026Places:numCsv(r.fall_2026_places),fall2027Places:numCsv(r.fall_2027_places),placesDelta:numCsv(r.places_change_2027_vs_2026_27_history||r.places_change_2027_vs_2026),numberOfPlacesRaw:r.number_of_places_raw||'',minGpa:numCsv(r.minimum_gpa_danish7),minimumGpaRaw:r.minimum_gpa_raw||'',academicStructure:r.academic_structure||'unclear',academicCalendarRaw:r.academic_calendar_raw||'',fallStartMonth:r.fall_period_start_month||'',fallEndMonth:r.fall_period_end_month||'',fallPeriodLabel:r.fall_period_label||'',fallPeriodStatus:r.fall_period_parse_status||'',workExperience:r.work_experience_required||'unclear',workExperienceDetailsRaw:r.work_experience_details_raw||'',agreementWithRaw:r.agreement_with_raw||'',languageInstructionRaw:r.language_of_instruction_raw||'',englishCoursesCategory:r.courses_in_english_category||'unclear',coursesInEnglishRaw:r.courses_in_english_raw||'',proofCategory:r.language_proof_category||'unclear',proofRaw:r.proof_of_language_raw||'',languageProofNote:r.language_proof_note||'',languageRequirementsRaw:r.language_requirements_raw||'',englishOnlyPossible:r.english_only_possible||'unclear',nonEnglishRequirement:r.non_english_requirement||'unclear',nonEnglishLanguages:r.non_english_languages||'',languageLevels:r.language_levels||'',cbsLetterAccepted:boolCsv(r.cbs_letter_accepted),cbsEnglishProgrammeAccepted:boolCsv(r.cbs_english_programme_accepted),cbsEnglishProgrammeAnyWithConditions:boolCsv(r.cbs_english_programme_any_with_conditions),oneEnglishCourseAccepted:boolCsv(r.one_english_taught_cbs_course_accepted),english60EctsAccepted:boolCsv(r.english_60_ects_accepted),cbsEnglishProficiencyLetterAccepted:boolCsv(r.cbs_english_proficiency_letter_accepted),gymEnglishAMin:numCsv(r.danish_gymnasium_english_a_min_grade),gymEnglishBMin:numCsv(r.danish_gymnasium_english_b_min_grade),gymEnglishGenericMin:numCsv(r.danish_gymnasium_english_generic_min_grade),ielts:numCsv(r.ielts_overall_min),toefl:numCsv(r.toefl_ibt_overall_min),cambridge:numCsv(r.cambridge_overall_min),onCampusHousing:r.on_campus_housing||'unclear',housingRaw:r.housing_raw||'',erasmusPlus:r.erasmus_plus||'unclear',pim:r.pim||'unclear',limitationsRaw:r.limitations_raw||'',courseAvailabilityRaw:r.course_availability_raw||'',programInformationRaw:r.program_information_raw||'',additionalInformationRaw:r.additional_information_raw||'',infoAboutUniversityRaw:r.info_about_university_raw||'',visaRaw:r.visa_raw||'',financialSupportRaw:r.financial_support_raw||'',factSheetRaw:r.fact_sheet_raw||'',sourceCheckedDate:r.source_checked_date||'',travelReportCount:numCsv(r.travel_report_count),travelReportFailedCount:numCsv(r.travel_report_failed_count),travelReportSemesters:r.travel_report_semesters||''})}}catch(e){console.warn('MoveON requirements CSV unavailable',e)}

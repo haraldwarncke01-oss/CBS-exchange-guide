@@ -259,3 +259,4 @@ university_id,university,rank,matched_institution,match_method,status,source_url
 258,Universidad de Montevideo,,,verified_absent_from_official_top_1000,not_top_1000,https://www.shanghairanking.com/rankings/arwu/2026,2026,,
 259,"Tec de Monterrey, Campus Puebla",,,verified_absent_from_official_top_1000,not_top_1000,https://www.shanghairanking.com/rankings/arwu/2026,2026,,
 260,Università della Svizzera italiana,601-700,Università Della Svizzera Italiana,verified,matched,https://www.shanghairanking.com/universities/universit-della-svizzera-italiana,2026,Switzerland,universit-della-svizzera-italiana
+261,Università Cattolica del Sacro Cuore,401-500,Catholic University of the Sacred Heart,verified,matched,https://www.shanghairanking.com/universities/catholic-university-of-the-sacred-heart,2026,Italy,catholic-university-of-the-sacred-heart

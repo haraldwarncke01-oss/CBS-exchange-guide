@@ -15506,5 +15506,19 @@
     "latestPlaces": null,
     "history": {},
     "latestStatus": "unknown"
+  },
+  {
+    "id": 261,
+    "country": "Italy",
+    "name": "Università Cattolica del Sacro Cuore",
+    "lookupName": "Università Cattolica del Sacro Cuore",
+    "school": "Regular",
+    "rawName": "Università Cattolica del Sacro Cuore / Regular / Undergraduate",
+    "level": "UG",
+    "availabilityYears": 0,
+    "availableLast2": false,
+    "latestPlaces": null,
+    "history": {},
+    "latestStatus": "unknown"
   }
 ]
