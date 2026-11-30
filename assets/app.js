@@ -331,7 +331,7 @@ function nl2br(v){return esc(v||'').replace(/\n/g,'<br>')}
 function placesDeltaFromHistory(u){const p27=requirement(u)?.fall2027Places;return Number.isFinite(p27)&&Number.isFinite(u.latestPlaces)?p27-u.latestPlaces:null}
 function annual2027Capacity(r){
   const match=r?.numberOfPlacesRaw?.match(/(\d+)\s*\(\s*2027\s*\/\s*28\s*\)/);
-  return match?`${match[1]} places for 2027/28 (annual)`:'';
+  return match?Number(match[1]):null;
 }
 function fall2027Capacity(r){
   if(r?.matchStatus!=='matched')return {status:'not_listed',label:'No current MoveON match'};
@@ -341,8 +341,8 @@ function fall2027Capacity(r){
     const counts=new Intl.ListFormat('en-GB',{type:'conjunction'}).format([...figures].map(String));
     return {status:'conflicting',label:`Conflicting figures (${counts})`};
   }
-  const annual=annual2027Capacity(r);
-  if(annual)return {status:'annual',label:annual};
+  const annualPlaces=annual2027Capacity(r);
+  if(annualPlaces!==null)return {status:'annual',annualPlaces,label:`${annualPlaces} places for 2027/28 (annual)`};
   return {status:'unpublished',label:'Not yet published'};
 }
 function historicalAvailability(u){return YEARS.filter(y=>u.history[y]?.status==='available').length}
@@ -1195,9 +1195,10 @@ function openDetail(id,source='unknown',trackOpen=true){
   const shift=s.override?'<span class="recent-shift">Recent years weighted more</span>':'';
   const yearsHtml=YEARS.map(y=>{const h=u.history[y],st=h?.status||'no_data';return `<div class="year-card status-${esc(st)} ${windowSet.has(y)?'':'outside-window'}"><strong>${y.replace('-','–')}</strong><b>${places(u,y)}</b><span class="year-status">${esc(STATUS_META[st]?.label||h?.statusLabel||'Unknown')}</span></div>`}).join('');
   const capacity=fall2027Capacity(requirement(u)),moveonDelta=placesDeltaFromHistory(u);
-  const capacityTitle=capacity.places??(capacity.status==='annual'?'No Fall breakdown':capacity.label);
+  const capacityHeading=capacity.status==='annual'?'2027/28 annual quota':'Fall 2027 places';
+  const capacityTitle=capacity.places??capacity.annualPlaces??capacity.label;
   const capacityNote={
-    annual:capacity.label,
+    annual:'MoveON lists this quota for the full academic year. Fall 2027 capacity is unspecified.',
     not_listed:'Historical CBS record only',
     conflicting:'MoveON lists both figures for Fall 2027. Confirm the count with CBS.',
   }[capacity.status]||'CBS MoveON capacity snapshot';
@@ -1214,7 +1215,7 @@ function openDetail(id,source='unknown',trackOpen=true){
     </section>
     <section class="detail-section placement-section">
       <div class="detail-section-head placement-head"><div><h3 class="detail-section-title">CBS placement history ${infoButton('competitiveness','How CBS competitiveness is calculated')}</h3><p>See how many places remained after allocation in each of the last five years.</p></div><span class="section-meta">Highlighted years drive the current map color</span></div>
-      <div class="upcoming-capacity"><div><span>Fall 2027 places</span><strong>${esc(capacityTitle)}</strong><small>${esc(capacityNote)}</small></div><div><span>Change vs 2026/27</span><strong class="${Number.isFinite(moveonDelta)?(moveonDelta>0?'delta-up':moveonDelta<0?'delta-down':'delta-same'):''}">${deltaLabel}</strong><small>${Number.isFinite(u.latestPlaces)?`CBS history 2026/27: ${u.latestPlaces}`:'Needs historical baseline'}</small></div><p>Map colors reflect historical CBS competitiveness. MoveON shows the current capacity separately.</p></div>
+      <div class="upcoming-capacity"><div><span>${esc(capacityHeading)}</span><strong>${esc(capacityTitle)}</strong><small>${esc(capacityNote)}</small></div><div><span>Change vs 2026/27</span><strong class="${Number.isFinite(moveonDelta)?(moveonDelta>0?'delta-up':moveonDelta<0?'delta-down':'delta-same'):''}">${deltaLabel}</strong><small>${Number.isFinite(u.latestPlaces)?`CBS history 2026/27: ${u.latestPlaces}`:'Needs historical baseline'}</small></div><p>Map colors reflect historical CBS competitiveness. MoveON shows the current capacity separately.</p></div>
       <div class="history">${yearsHtml}</div>
       <div class="history-summary-line"><strong>Overall for ${esc(windowLabel())}: ${esc(STATUS_META[s.status]?.short||'No comparable years')}</strong><span>${s.observed}/${s.selected} comparable years</span></div>
     </section>
@@ -1325,6 +1326,7 @@ async function init(){
     const el=$('#'+id),eventName=id==='search'?'input':'change';
     el.addEventListener(eventName,()=>{
       if(id==='englishEvidence')syncLanguageEvidenceControls();
+      if(id==='search'&&el.value.trim()&&!$('#listBtn').classList.contains('active'))switchView('list');
       applyFilters();
     });
     if(id==='search')el.addEventListener('input',scheduleSearchAnalytics);
