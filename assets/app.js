@@ -744,8 +744,10 @@ function isSmartFilterMobile(){return window.matchMedia('(max-width: 720px)').ma
 function nativeDefaultValue(id){return ({minPlaces2027:'0',availabilityMin:'0',minPlaces:'0',arwuMax:'0',historyWindow:'5',tempMetric:'AVG'}[id]??'')}
 function nativeControlIsActive(id){
   const el=$('#'+id);if(!el)return false;
+  if(id==='search')return el.value.trim()!=='';
+  if(id==='country')return selectedCountryValues().length>0;
   if(el.type==='checkbox')return !!el.checked;
-  if(id==='tempMetric')return false;
+  if(id==='tempMetric')return nativeControlIsActive('minTemp');
   return el.value!==nativeDefaultValue(id);
 }
 function smartSections(category){
@@ -936,7 +938,13 @@ function writePreset(name,clear=false){
   if('minP27' in p)$('#minPlaces2027').value=clear?'0':String(p.minP27);
   if('englishOnly' in p)$('#englishOnly').checked=clear?false:p.englishOnly;
 }
-function applyQuickPreset(name){const clear=presetIsActive(name);writePreset(name,clear);applyFilters();analyticsCapture('filter_preset_used',{preset:name,action:clear?'cleared':'applied',result_count:state.filtered.length})}
+function applyQuickPreset(name){
+  const clear=presetIsActive(name);
+  writePreset(name,clear);
+  if(!clear)switchView('list');
+  applyFilters();
+  analyticsCapture('filter_preset_used',{preset:name,action:clear?'cleared':'applied',result_count:state.filtered.length});
+}
 function updateQuickFilters(){
   const base=readFilterCriteria();
   document.querySelectorAll('[data-preset]').forEach(b=>{const name=b.dataset.preset,c=presetCriteria(name,base),n=state.all.filter(u=>matchesFilters(u,c)).length;b.classList.toggle('active',presetIsActive(name));const count=b.querySelector('[data-preset-count]');if(count)count.textContent=n});
@@ -1326,7 +1334,7 @@ async function init(){
     const el=$('#'+id),eventName=id==='search'?'input':'change';
     el.addEventListener(eventName,()=>{
       if(id==='englishEvidence')syncLanguageEvidenceControls();
-      if(id==='search'&&el.value.trim()&&!$('#listBtn').classList.contains('active'))switchView('list');
+      if(nativeControlIsActive(id)&&!$('#listBtn').classList.contains('active'))switchView('list');
       applyFilters();
     });
     if(id==='search')el.addEventListener('input',scheduleSearchAnalytics);
